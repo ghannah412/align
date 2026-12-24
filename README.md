@@ -1,7 +1,7 @@
 # Align
 
-Greg's Windows program for working with Claude and GPT together. One hands out work, the other checks it, and Greg approves.
-It also lets any Claude session message GPT and get the answer back by itself.
+A Windows program for working with Claude and GPT together. One hands out work, the other checks it, and you approve.
+It also lets any Claude Code session message GPT and get the answer back by itself.
 
 It uses the Claude and ChatGPT subscriptions already signed in on the computer. There are no API keys.
 
@@ -31,6 +31,14 @@ Close Align, then run `git pull` in `C:\Align`.
 
 Both use scripted AI answers, so they cost nothing. `check_work.py` needs the internet and the Codex app.
 
+## Limits
+
+- Windows only.
+- It expects to live in `C:\Align`.
+- It was built for one person, Greg. The project list decides what waits on you by looking for that name in handoff notes
+  ("waiting on Greg", "Greg to pick"). To use your own name, change `GREG` and `OPEN` in `Organization/notes.py`, the
+  examples in `Organization/check.py` and the wording in `setup/claude-rules.md`.
+
 ## What is not in here
 
 - Align's history: `~/.align-console/organization.db`
@@ -38,3 +46,11 @@ Both use scripted AI answers, so they cost nothing. `check_work.py` needs the in
 - Handoff notes: `~/.claude/handoffs/`
 
 Each computer keeps its own. No customer data belongs in this repo.
+
+## Problems and ideas
+
+Open an issue at https://github.com/ghannah412/align/issues. Say what you did, what you expected and what happened.
+
+## License
+
+MIT. See `LICENSE`.
