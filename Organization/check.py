@@ -46,7 +46,33 @@ def parser_test():
     for msg in ('I will check the files.',answer):
         events.append(dict(type='item.completed',item=dict(type='agent_message',text=msg)))
     assert agents_local.parse('GPT','\n'.join(map(json.dumps,events)))==(sid,answer)
-    print('Codex parser passed: final JSON after progress note')
+    odd='one\u2028two\u2029three\x85four'
+    events[-1]['item']['text']=odd
+    assert agents_local.parse('GPT','\n'.join(json.dumps(e,ensure_ascii=False) for e in events)+'\n')==(sid,odd)
+    print('Codex parser passed: final JSON after progress note, unusual line separators kept')
+def ask_test():
+    """Runs the real ask_gpt.py with a stand-in for codex.exe."""
+    import subprocess as sp,sys
+    sid='12345678-1234-4123-8123-123456789abc'
+    answer=json.dumps(dict(type='thread.started',thread_id=sid))+'\n'+json.dumps(dict(type='item.completed',item=dict(type='agent_message',text='fine')))
+    sleep='import time;time.sleep(25)'
+    children=dict(answers=f'import sys;sys.stdin.read();print({answer!r})',
+        toolate=f'import sys,time;sys.stdin.read();time.sleep(5);print({answer!r})',silent=sleep,unread=sleep,leftover=f'import subprocess,sys;subprocess.Popen([sys.executable,"-c",{sleep!r}])')
+    def start(child,*extra):
+        code=f"import sys;sys.path.insert(0,{str(Path(__file__).parent)!r});import agents_local,ask_gpt,time;agents_local.stop=(lambda p:time.sleep(6)) if {child=='toolate'} else agents_local.stop;agents_local.command=lambda *a:[sys.executable,'-c',{children[child]!r}];sys.argv[1:]={['--folder','.',*extra]!r};ask_gpt.main()"
+        return sp.Popen([sys.executable,'-B','-c',code],stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,creationflags=sp.CREATE_NO_WINDOW)
+    out,err=start('answers').communicate(b'hi',timeout=20)
+    assert out==f'conversation {sid}\n\nfine\n'.encode(),(out,err)
+    for child in ('silent','unread','leftover'):
+        t=time.monotonic();p=start(child,'--minutes','0.05');p.stdin.write(b'x'*200000);p.stdin.close()
+        # Only the exit is awaited: the leftover program still holds the pipes.
+        assert p.wait(15)==1 and time.monotonic()-t<15,child
+        assert b'did not answer within 0.05 minutes' in p.stderr.readline(),child
+    p=start('toolate','--minutes','0.05');out,err=p.communicate(b'hi',timeout=20)
+    assert p.returncode==1 and not out and b'did not answer' in err,(p.returncode,out,err)
+    p=sp.run([sys.executable,'-B',str(Path(__file__).with_name('ask_gpt.py')),'--folder','.','--reply',''],input=b'hi',capture_output=True,timeout=20)
+    assert p.returncode==1 and not p.stdout and b'GPT failed' in p.stderr,p
+    print('Messaging passed: plain line endings, blank id refused, time limit holds when GPT is silent, not reading, late or leaves a program behind')
 def reply_test():
     want=dict(action='revise',text='Fix {"a": 1} here')
     s=json.dumps(want)
@@ -287,6 +313,7 @@ def visual():
 if __name__=='__main__':
     tests()
     parser_test()
+    ask_test()
     reply_test()
     quick_tests()
     migration_test()

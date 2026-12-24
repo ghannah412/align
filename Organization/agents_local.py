@@ -26,7 +26,7 @@ def fence(*extra):
 def command(agent,sid,edit):
     program=exe(agent)
     if not program: raise RuntimeError(agent+' CLI missing')
-    if sid: sid=str(UUID(sid))
+    if sid is not None: sid=str(UUID(sid))
     if agent=='Claude':
         tools='Read,Glob,Grep'+(',Edit,Write' if edit else '')
         return [program,'-p','--output-format','json','--permission-mode','acceptEdits' if edit else 'dontAsk','--tools',tools,'--strict-mcp-config']+(['--resume',sid] if sid else [])
@@ -39,7 +39,9 @@ def parse(agent,out):
         return str(UUID(d['session_id'])),d['result']
     sid=None
     answers=[]
-    for line in out.splitlines():
+    # Not splitlines(): it also breaks at U+2028 and U+0085, which may stand unescaped inside a JSON string.
+    for line in out.split('\n'):
+        if not line.strip(): continue
         d=json.loads(line)
         if d['type']=='thread.started': sid=str(UUID(d['thread_id']))
         if d['type']=='turn.failed': raise RuntimeError(str(d.get('error')))
@@ -52,8 +54,9 @@ def stop(p):
         sp.run(['taskkill','/PID',str(p.pid),'/T','/F'],capture_output=True,creationflags=sp.CREATE_NO_WINDOW)
         if p.poll() is None: p.kill()
 
-def run(agent,sid,edit,folder,prompt,cancel):
+def run(agent,sid,edit,folder,prompt,cancel,started=None):
     with sp.Popen(command(agent,sid,edit),cwd=folder,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,encoding='utf8',errors='replace',creationflags=sp.CREATE_NO_WINDOW) as p:
+        if started: started(p)
         data=prompt
         while True:
             if cancel.is_set():
