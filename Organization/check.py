@@ -162,7 +162,7 @@ def quick_tests():
 
 def migration_test():
     import importlib.util
-    source=Path(r'C:\workspace\Align\Organization\organization.py')
+    source=Path(__file__).resolve().parents[1]/'old-version'/'organization.py'
     spec=importlib.util.spec_from_file_location('original_organization',source)
     old=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(old)

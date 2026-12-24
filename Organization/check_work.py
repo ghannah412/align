@@ -244,6 +244,7 @@ TESTS=[approve_and_undo,one_sentence,sent_back,objection_kept,bad_reviews,out_of
 def tests(only=()):
     # Not tempfile: its folders are closed to everyone but the owner, and the fence then can't enter them
     d=Path(__file__).resolve().parents[1]/'Work'/'checks'/f'{time.time_ns()}';d.mkdir(parents=True)
+    os.environ['GIT_CEILING_DIRECTORIES']=str(d)   # Align is a git project itself; the made-up ones must not be taken for part of it
     if not only:take_turns(d)
     with ThreadPoolExecutor(6) as pool:
         jobs=[(t.__name__,pool.submit(t,d)) for t in TESTS if not only or t.__name__ in only];bad=0
